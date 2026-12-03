@@ -102,7 +102,7 @@ using StatsBase
 using SIMD
 import Distances: evaluate
 using ..SimilaritySearch: AbstractDatabase, getminbatch, Dist, @BATCHES, _prefetch, _prefetch_bytes
-import ..SimilaritySearch: prefetch_item, prefetchable
+import ..SimilaritySearch: prefetch_item, prefetchable, copyitems
 #using ..Dist: fastacos
 
 """

@@ -30,10 +30,15 @@ Use [`bitsketch`](@ref) to encode objects with the resulting `DistantHyperplanes
 sketches it produces are compared with [`distance`](@ref)`(m)` (Hamming distance over
 `UInt64`-packed bits).
 
+The model has two fields that define its hyperplanes. `C` is a database with the objects
+of the hyperplanes. `H[k] = i => j` is the `k`-th hyperplane, and `i` and `j` are
+identifiers into `C`, not into `X`.
+
 # Arguments
 - `dist`: the distance function of the underlying metric space
-- `X`: the database used both to sample candidate hyperplane anchors and, later, as the
-  reference set hyperplanes are evaluated against when encoding new objects
+- `X`: the database the candidate hyperplanes are sampled from. The model does not keep
+  `X`. It keeps a copy of the objects that define the selected hyperplanes, at most
+  `2nbits` objects (see [`copyitems`](@ref), which the type of `X` must define)
 - `nbits`: the number of output bits (i.e., hyperplanes) to keep; must be a multiple of 64
 
 # Keyword Arguments
@@ -91,6 +96,30 @@ function _dh_sample_pairs(n::Int, k::Int)
     end
 
     P
+end
+
+"""
+    _dh_compact(X, P, extra=()) -> (H, C, ids)
+
+Copies the objects that the hyperplanes `P` (pairs of identifiers into `X`) are made of,
+together with the identifiers in `extra`, into a new database `C` (see
+[`copyitems`](@ref)). `ids` are the sorted identifiers into `X` of the objects of `C`, and
+`H` are the pairs of `P` renumbered into `C`. A model keeps `C`, and not `X`: `X` is
+usually the whole dataset, and keeping it would also save the whole dataset with the model.
+"""
+function _dh_compact(X::AbstractDatabase, P::AbstractVector{Pair{Int,Int}}, extra=())
+    ids = Int[]
+    sizehint!(ids, 2length(P) + length(extra))
+    for (i, j) in P
+        push!(ids, i, j)
+    end
+
+    append!(ids, extra)
+    unique!(sort!(ids))
+    C = copyitems(X, ids)
+    pos(i) = searchsortedfirst(ids, i)
+    H = Pair{Int,Int}[pos(i) => pos(j) for (i, j) in P]
+    H, C, ids
 end
 
 @inline _dh_side(dist::SemiMetric, X::AbstractDatabase, h::Pair, obj) =
@@ -179,7 +208,8 @@ function DistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits::Int;
     Psel, Hsel = P[E], H.matrix[:, E] |> MatrixDatabase
 
     F = fft(DualHammingDistance(), Hsel, nbits; verbose)
-    DistantHyperplanes(dist, Psel[F.centers], X)
+    H, C, _ = _dh_compact(X, Psel[F.centers])
+    DistantHyperplanes(dist, H, C)
 end
 
 """

@@ -4,7 +4,7 @@ using Random, LinearAlgebra, Distributions, StatsBase
 export RandomProjections, outdim, indim, transform, transform!
 using ...SimilaritySearch.Dist.CastF32: dot32
 using ...SimilaritySearch: @BATCHES, @BEGINBATCH, @LOOP
-using ...SimilaritySearch: AbstractDatabase, MatrixDatabase, SubDatabase, SemiMetric, PreMetric,
+using ...SimilaritySearch: AbstractDatabase, MatrixDatabase, SubDatabase, copyitems, SemiMetric, PreMetric,
     AbstractSearchIndex, AbstractContext, ExhaustiveSearch,
     AbstractKnnQueue, KnnSorted, knnqueue, maxlength, push_item!,
     getminbatch, add_distance_evaluations!
