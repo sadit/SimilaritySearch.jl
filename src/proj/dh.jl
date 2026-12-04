@@ -4,7 +4,7 @@ export DistantHyperplanes
 
 """
     DistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits::Int;
-        hsel::Int=nbits*1024, entquantile::Float64=0.9, henc::Int=2^13,
+        hsel::Int=nbits*32, entquantile::Float64=0.5, henc::Int=1024,
         minbatch::Int=4, verbose::Bool=true)
 
 Builds a hyperplane-based binary sketch generator for a generic metric space. A hyperplane
@@ -42,9 +42,12 @@ identifiers into `C`, not into `X`.
 - `nbits`: the number of output bits (i.e., hyperplanes) to keep; must be a multiple of 64
 
 # Keyword Arguments
-- `hsel`: number of candidate hyperplanes (pairs of objects) to sample and characterize
+- `hsel`: number of candidate hyperplanes (pairs of objects) to sample and characterize.
+  The default is twice the one of [`AnchoredDistantHyperplanes`](@ref SimilaritySearch.Projections.AnchoredDistantHyperplanes),
+  because the candidates are not oriented and the selection works up to a bit flip
 - `entquantile`: quantile (in `[0, 1]`) of the candidates' achieved entropies used as the
-  acceptance cutoff (see above)
+  acceptance cutoff (see above). About `(1 - entquantile) * hsel` candidates pass it, and
+  the constructor requires at least `nbits` of them
 - `henc`: sample size used to characterize each candidate hyperplane; must be a multiple
   of 64 and smaller than `length(X)`
 - `minbatch`: minimum number of items processed per parallel task (see `@BATCHES`)
@@ -135,6 +138,15 @@ function _dh_entropy(binvec::AbstractVector{UInt64})
     -p0 * log2(p0) - p1 * log2(p1)
 end
 
+# the entropy cutoff keeps about `(1 - entquantile) * hsel` candidates, and `fft` selects
+# `nbits` of them; checked before the characterization, which is the expensive part
+function _dh_check_candidates(nbits::Int, hsel::Int, entquantile::Float64)
+    0 <= entquantile <= 1 || throw(ArgumentError("entquantile=$entquantile must be in [0, 1]"))
+    (1 - entquantile) * hsel >= nbits ||
+        throw(ArgumentError("(1 - entquantile) * hsel = $((1 - entquantile) * hsel) candidates pass the entropy cutoff, fewer than nbits=$nbits; raise hsel or lower entquantile"))
+    nothing
+end
+
 """
     _dh_entropy_threshold(ents::Vector{Float64}, entquantile::Float64, verbose::Bool)
 
@@ -174,13 +186,14 @@ function evaluate(::DualHammingDistance, u, v)
 end
 
 function DistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits::Int;
-        hsel::Int=nbits * 1024,     # number of candidate hyperplanes to evaluate
-        entquantile::Float64=0.9,   # quantile of achieved entropy used as acceptance cutoff
-        henc::Int=2^13,             # characterizes hyperplanes with this many objects
+        hsel::Int=nbits * 32,       # number of candidate hyperplanes to evaluate
+        entquantile::Float64=0.5,   # quantile of achieved entropy used as acceptance cutoff
+        henc::Int=1024,             # characterizes hyperplanes with this many objects
         minbatch::Int=4,
         verbose::Bool=true)
     nbits % 64 == 0 || throw(ArgumentError("nbits should be a factor of 64"))
     nbits <= hsel || throw(ArgumentError("hsel should be bigger than nbits"))
+    _dh_check_candidates(nbits, hsel, entquantile)
     henc % 64 == 0 || throw(ArgumentError("henc should be a factor of 64"))
     length(X) > henc || throw(ArgumentError("henc ($henc) should be smaller than |X| ($(length(X)))"))
 

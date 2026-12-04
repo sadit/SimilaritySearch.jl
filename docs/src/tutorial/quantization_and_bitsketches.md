@@ -299,8 +299,8 @@ Reusing the prime-factor dataset `X` and Dice `dist` from the [Quickstart](index
 using SimilaritySearch
 using SimilaritySearch.Projections: DistantHyperplanes, bitsketch
 
-# henc/hsel are shrunk from their defaults to fit this tutorial's small n = 1000
-m = DistantHyperplanes(dist, X, 64; henc=512, hsel=4096, verbose=false)
+# henc must be smaller than n; its default (1024) is larger than this tutorial's n = 1000
+m = DistantHyperplanes(dist, X, 64; henc=512, verbose=false)
 B = bitsketch(m, X)                          # a (1, 1000) MatrixDatabase{Matrix{UInt64}}
 
 idx_bits = ExhaustiveSearch(distance(m), B)

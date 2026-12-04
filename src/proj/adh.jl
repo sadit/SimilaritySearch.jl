@@ -5,7 +5,7 @@ export AnchoredDistantHyperplanes
 """
     AnchoredDistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits::Int;
         anchor=nothing, anchorpolicy::Symbol=:random,
-        hsel::Int=nbits*1024, entquantile::Float64=0.9, henc::Int=2^13,
+        hsel::Int=nbits*16, entquantile::Float64=0.5, henc::Int=1024,
         minbatch::Int=4, verbose::Bool=true)
 
 A variant of [`DistantHyperplanes`](@ref) that avoids the flip ambiguity of hyperplanes
@@ -57,7 +57,14 @@ identifiers into `C`, not into `X`.
 - `entquantile`: quantile (in `[0, 1]`) of the candidates' achieved entropies used as the
   acceptance cutoff -- adapts automatically to whatever entropy ceiling the
   dataset/distance can actually deliver, instead of comparing against a fixed absolute bar
-  that could silently discard every candidate (see [`DistantHyperplanes`](@ref) and issue #55)
+  that could silently discard every candidate (see [`DistantHyperplanes`](@ref) and issue #55).
+  About `(1 - entquantile) * hsel` candidates pass it, and the constructor requires at
+  least `nbits` of them
+
+The defaults were measured on SISAP 2025 ccnews (issue #153). Against the earlier
+`hsel = 1024nbits`, `henc = 8192` and `entquantile = 0.9`, the fit was 100 to 140 times
+faster and recall@10 was 0.03 to 0.04 lower. `hsel = 64nbits` recovered 0.055 to 0.062 of
+recall@10, with a fit 2.4 to 5 times as long.
 - `henc`: sample size used to characterize each candidate hyperplane; must be a multiple
   of 64 and smaller than `length(X)`
 - `minbatch`: minimum number of items processed per parallel task (see `@BATCHES`)
@@ -127,13 +134,14 @@ end
 function AnchoredDistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits::Int;
         anchor=nothing,
         anchorpolicy::Symbol=:random,
-        hsel::Int=nbits * 1024,
-        entquantile::Float64=0.9,
-        henc::Int=2^13,
+        hsel::Int=nbits * 16,
+        entquantile::Float64=0.5,
+        henc::Int=1024,
         minbatch::Int=4,
         verbose::Bool=true)
     nbits % 64 == 0 || throw(ArgumentError("nbits should be a factor of 64"))
     nbits <= hsel || throw(ArgumentError("hsel should be bigger than nbits"))
+    _dh_check_candidates(nbits, hsel, entquantile)
     henc % 64 == 0 || throw(ArgumentError("henc should be a factor of 64"))
     length(X) > henc || throw(ArgumentError("henc ($henc) should be smaller than |X| ($(length(X)))"))
 
