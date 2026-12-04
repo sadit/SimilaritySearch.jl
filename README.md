@@ -193,6 +193,24 @@ so the exception is stated here instead of left for a reader to find.
   at 8 bits the extrema were the only policy that did not lose (0.994 / 0.995, 0.981 / 0.991). The
   histogram with 32 or 16 bins was below 64 at every width for 0.1-0.2 µs less.
 
+### 1.6.13
+
+- **The metric hyperplane models keep only the objects of their hyperplanes** (#155). Up to 1.6.12,
+  `DistantHyperplanes` and `AnchoredDistantHyperplanes` kept their input database as the field `C`,
+  and the field `H` held identifiers into it. Users pass the whole dataset, so a saved model saved
+  the whole dataset. Now `C` holds only the objects of the selected hyperplanes, and `H` holds
+  identifiers into `C`. An anchor taken from the input database is kept as an object of `C`.
+  `RandomHyperplanes` keeps a copy of `refs`. For 200 000 vectors of 384 `Float32` and 256
+  hyperplanes, the serialized model went from 293 MB to 0.76 MB, and `C` held 513 objects. Models
+  saved before 1.6.13 load and encode as before.
+- **`copyitems(db, ids)` copies objects into a database that holds only them** (#155). It has
+  methods for every database type of the package. `MatrixDatabase`, `BlockMatrixDatabase` and
+  `MMapMatrixDatabase` give a `MatrixDatabase` in memory. The other types give a database of their
+  own type. `copy(::SubDatabase)` calls it, so `copy(rand(db, n))` is a sample that does not keep
+  the whole `db`. A package with its own database type defines `copyitems` for it. Without that
+  method, `copyitems` throws an `ArgumentError`, and so do the three hyperplane models built on
+  that type.
+
 ### 1.6.12
 
 - **A `MMapMatrixDatabase` left to the garbage collector keeps its items** (#150). Julia does not order
