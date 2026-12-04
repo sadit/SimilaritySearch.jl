@@ -193,6 +193,21 @@ so the exception is stated here instead of left for a reader to find.
   at 8 bits the extrema were the only policy that did not lose (0.994 / 0.995, 0.981 / 0.991). The
   histogram with 32 or 16 bins was below 64 at every width for 0.1-0.2 µs less.
 
+### 1.6.14
+
+- **The metric hyperplane models fit with cheaper defaults** (#153, #158). Up to 1.6.13 both models
+  took `hsel = 1024nbits`, `henc = 8192` and `entquantile = 0.9`. The fit evaluates
+  `2 * hsel * henc` distances, 1.7 × 10¹⁰ at `nbits = 1024`. `AnchoredDistantHyperplanes` now takes
+  `hsel = 16nbits`, `henc = 1024` and `entquantile = 0.5`. On SISAP 2025 ccnews its fit was 100 to
+  140 times faster (0.1 s instead of 10 s at 256 bits), and recall@10 was 0.03 to 0.04 lower.
+  `DistantHyperplanes` takes `hsel = 32nbits` with the same `henc` and `entquantile`. That value
+  was not measured. Its candidates are not oriented, so it gets twice as many. To keep the earlier
+  behavior, pass the three keywords explicitly.
+- **Both constructors check the number of candidates before the fit** (#158). They throw an
+  `ArgumentError` when `(1 - entquantile) * hsel < nbits`, because fewer than `nbits` candidates
+  would pass the entropy cutoff. They also throw when `entquantile` is outside `[0, 1]`. With
+  `henc = 1024`, the input database needs more than 1024 objects, not more than 8192.
+
 ### 1.6.13
 
 - **The metric hyperplane models keep only the objects of their hyperplanes** (#155). Up to 1.6.12,
