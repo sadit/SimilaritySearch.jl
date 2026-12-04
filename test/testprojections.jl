@@ -192,6 +192,13 @@ end
         end
 
         @test_throws ArgumentError DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits + 1; henc=2^9) # not a factor of 64
+        # fewer than nbits candidates would pass the entropy cutoff: rejected before characterizing
+        @test_throws ArgumentError DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, hsel=100)
+        @test_throws ArgumentError DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, entquantile=0.99)
+        @test_throws ArgumentError DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, entquantile=1.5)
+        # the defaults (hsel = 32nbits, henc = 1024, entquantile = 0.5) fit a 4096-object database
+        md = DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; verbose=false)
+        @test outdim(md) == nbits
     end
 
     @testset "AnchoredDistantHyperplanes" begin
@@ -223,5 +230,9 @@ end
 
         @test_throws ArgumentError AnchoredDistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, anchorpolicy=:bogus)
         @test_throws ArgumentError AnchoredDistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits + 1; henc=2^9) # not a factor of 64
+        @test_throws ArgumentError AnchoredDistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, hsel=100)
+        # the defaults (hsel = 16nbits, henc = 1024, entquantile = 0.5)
+        md = AnchoredDistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; verbose=false)
+        @test outdim(md) == nbits
     end
 end
