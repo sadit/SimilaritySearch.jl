@@ -2,6 +2,14 @@
 
 using Test, SimilaritySearch, SimilaritySearch.Projections, LinearAlgebra, Random
 
+# a fitted metric-hyperplane model keeps a compact copy `C` of its objects; `H` points into it
+function _test_compact_model(m, X)
+    @test length(m.C) <= 2length(m.H) + 1  # at most two objects per hyperplane (+ anchor)
+    @test all(1 <= i <= length(m.C) && 1 <= j <= length(m.C) for (i, j) in m.H)
+    pos = Dict(Vector(X[i]) => i for i in eachindex(X))
+    @test all(haskey(pos, Vector(m.C[i])) for i in eachindex(m.C))
+end
+
 @testset "Projections and BitSketches" begin
     Random.seed!(42)
     dim = 128
@@ -153,6 +161,10 @@ using Test, SimilaritySearch, SimilaritySearch.Projections, LinearAlgebra, Rando
         @test eltype(B.matrix) == UInt64
         @test all(bitsketch(m, db[i]) == B[i] for i in 1:n)
 
+        # the model keeps a copy of its references, not a view of the whole database
+        @test m.refs isa MatrixDatabase{Matrix{Float32}} && length(m.refs) == 2npairs
+        @test all(m.refs[i] == refs[i] for i in eachindex(refs))
+
         @test_throws ArgumentError RandomHyperplanes(SimilaritySearch.Dist.L2(), refs, npairs + 1) # not a factor of 64
         @test_throws ArgumentError RandomHyperplanes(SimilaritySearch.Dist.L2(), refs, 2npairs) # refs too short
     end
@@ -171,6 +183,13 @@ using Test, SimilaritySearch, SimilaritySearch.Projections, LinearAlgebra, Rando
         @test size(B.matrix) == (nbits ÷ 64, length(db))
         @test eltype(B.matrix) == UInt64
         @test all(bitsketch(m, db[i]) == B[i] for i in 1:length(db))
+
+        # the model keeps only the objects of its hyperplanes, and they are objects of `db`
+        _test_compact_model(m, db)
+        for X in (VectorDatabase(db), db[1:3000])
+            mX = DistantHyperplanes(SimilaritySearch.Dist.L2(), X, nbits; henc=2^9, verbose=false)
+            _test_compact_model(mX, X)
+        end
 
         @test_throws ArgumentError DistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits + 1; henc=2^9) # not a factor of 64
     end
@@ -191,6 +210,15 @@ using Test, SimilaritySearch, SimilaritySearch.Projections, LinearAlgebra, Rando
             @test size(B.matrix) == (nbits ÷ 64, length(db))
             @test eltype(B.matrix) == UInt64
             @test all(bitsketch(m, db[i]) == B[i] for i in 1:length(db))
+
+            _test_compact_model(m, db)
+            if anchor isa AbstractVector
+                @test m.anchor === anchor  # given by the caller, kept as given
+            else
+                # taken from `db`: kept as an object of `C`, not as a view of `db`
+                @test parent(m.anchor) === m.C.matrix
+                anchor === nothing || @test m.anchor == db[anchor]
+            end
         end
 
         @test_throws ArgumentError AnchoredDistantHyperplanes(SimilaritySearch.Dist.L2(), db, nbits; henc=2^9, anchorpolicy=:bogus)

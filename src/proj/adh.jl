@@ -37,10 +37,15 @@ when left unset, one is picked automatically per `anchorpolicy`:
 Use [`bitsketch`](@ref) to encode objects, exactly as with [`DistantHyperplanes`](@ref);
 sketches are compared with [`distance`](@ref)`(m)`.
 
+The model has two fields that define its hyperplanes. `C` is a database with the objects
+of the hyperplanes. `H[k] = i => j` is the `k`-th hyperplane, and `i` and `j` are
+identifiers into `C`, not into `X`.
+
 # Arguments
 - `dist`: the distance function of the underlying metric space
-- `X`: the database used both to sample candidate hyperplane anchors and, later, as the
-  reference set hyperplanes are evaluated against when encoding new objects
+- `X`: the database the candidate hyperplanes are sampled from. The model does not keep
+  `X`. It keeps a copy of the objects that define the selected hyperplanes, and of the
+  anchor when it comes from `X` (see [`copyitems`](@ref), which the type of `X` must define)
 - `nbits`: the number of output bits (i.e., hyperplanes) to keep; must be a multiple of 64
 
 # Keyword Arguments
@@ -89,14 +94,20 @@ Returns the number of output bits (hyperplanes) of `m`.
 """
 outdim(m::AnchoredDistantHyperplanes) = length(m.H)
 
+# returns the anchor's identifier into `X` (`nothing` for an object given by the caller) and
+# the anchor object
 function _adh_resolve_anchor(dist::SemiMetric, X::AbstractDatabase, anchor, anchorpolicy::Symbol)
-    anchor === nothing || return anchor isa Integer ? X[anchor] : anchor
+    if anchor !== nothing
+        return anchor isa Integer ? (Int(anchor), X[anchor]) : (nothing, anchor)
+    end
 
     if anchorpolicy === :random
-        X[rand(1:length(X))]
+        i = rand(1:length(X))
+        i, X[i]
     elseif anchorpolicy === :extremal
         F = fft(dist, X, 2; verbose=false)
-        X[F.centers[2]]
+        i = F.centers[2]
+        i, X[i]
     else
         throw(ArgumentError("AnchoredDistantHyperplanes: unknown anchorpolicy :$anchorpolicy (expected :random or :extremal)"))
     end
@@ -126,7 +137,7 @@ function AnchoredDistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits
     henc % 64 == 0 || throw(ArgumentError("henc should be a factor of 64"))
     length(X) > henc || throw(ArgumentError("henc ($henc) should be smaller than |X| ($(length(X)))"))
 
-    a = _adh_resolve_anchor(dist, X, anchor, anchorpolicy)
+    aid, a = _adh_resolve_anchor(dist, X, anchor, anchorpolicy)
 
     P = _dh_sample_pairs(length(X), hsel)
     _adh_orient_pairs!(dist, X, a, P)
@@ -153,7 +164,11 @@ function AnchoredDistantHyperplanes(dist::SemiMetric, X::AbstractDatabase, nbits
     Psel, Hsel = P[E], H.matrix[:, E] |> MatrixDatabase
 
     F = fft(Hamming(), Hsel, nbits; verbose)
-    AnchoredDistantHyperplanes(dist, Psel[F.centers], X, a)
+    # an anchor taken from `X` is kept as an object of `C`: as `X[aid]` it may be a view that
+    # holds the whole of `X`
+    H, C, ids = _dh_compact(X, Psel[F.centers], aid === nothing ? () : (aid,))
+    aid === nothing || (a = C[searchsortedfirst(ids, aid)])
+    AnchoredDistantHyperplanes(dist, H, C, a)
 end
 
 """

@@ -19,9 +19,14 @@ baseline.
 Sketches are compared with [`distance`](@ref)`(B)` (Hamming distance over `UInt64`-packed
 bits).
 
+The model keeps a copy of `refs` made with [`copyitems`](@ref), not `refs` itself. A
+`refs` given as a `SubDatabase` of the dataset, as in the example below, would otherwise
+keep a reference to the whole dataset, and saving the model would save the whole dataset.
+
 # Arguments
 - `dist`: the distance function of the underlying metric space
-- `refs`: the `2npairs` reference objects, laid out as consecutive pairs
+- `refs`: the `2npairs` reference objects, laid out as consecutive pairs; its database
+  type must define [`copyitems`](@ref)
 - `npairs`: the number of output bits (i.e., reference pairs); must be a multiple of 64
 
 # Examples
@@ -58,7 +63,7 @@ _hbe_nblocks(B::RandomHyperplanes) = outdim(B) ÷ 64
 function RandomHyperplanes(dist::SemiMetric, refs::AbstractDatabase, npairs::Integer)
     npairs % 64 == 0 || throw(ArgumentError("npairs must be a factor of 64"))
     length(refs) == 2npairs || throw(ArgumentError("refs must contain 2*npairs elements"))
-    RandomHyperplanes(dist, refs)
+    RandomHyperplanes(dist, copyitems(refs, eachindex(refs)))
 end
 
 @inline function _hbe_side(B::RandomHyperplanes, v, i::Integer)::Bool

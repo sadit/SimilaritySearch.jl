@@ -259,6 +259,7 @@ SimilaritySearch.prefetch_item
 SimilaritySearch.prefetchable
 VectorDatabase
 SubDatabase
+copyitems
 database
 ```
 

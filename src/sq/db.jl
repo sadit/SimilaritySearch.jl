@@ -370,3 +370,13 @@ function spreadcopy(db::QuantDatabase{B}) where {B}
     Q = spreadcopy(db.Q)
     QuantDatabase{B,typeof(E),typeof(Q)}(E, Q, db.dim, spreadcopy(db.Sa), spreadcopy(db.Saa))
 end
+
+_selectparams(E::SQMinC, ids) = E
+_selectparams(E::AbstractVector{SQMinC}, ids) = E[ids]
+
+# the codes are copied by their own storage's `copyitems`; the per-vector parameters and
+# code sums are selected, never recomputed
+function copyitems(db::QuantDatabase{B}, ids) where {B}
+    ids = collect(Int, ids)
+    QuantDatabase{B}(_selectparams(db.E, ids), copyitems(db.Q, ids); dim=db.dim, Sa=db.Sa[ids], Saa=db.Saa[ids])
+end

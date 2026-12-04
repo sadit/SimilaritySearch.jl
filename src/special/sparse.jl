@@ -1,6 +1,7 @@
 module Sparse
 
 using ...SimilaritySearch: Dist, AbstractDatabase
+import ...SimilaritySearch: copyitems
 using ...SimilaritySearch.Intersections: doublingsearch
 using ...SimilaritySearch.Dist: NormCosine, Cosine, NormAngle, Angle, fastacos, evaluate
 import ...SimilaritySearch.Dist.CastF32: dot32, norm32
@@ -123,6 +124,7 @@ Dist.evaluate(::NormAngle, A::SparseVectorLike, B::SparseVectorLike) = fastacos(
 Dist.evaluate(::Angle, A::SparseVectorLike, B::SparseVectorLike) = fastacos(dot32(A, B) / (norm32(A) * norm32(B)))
 
 Base.length(D::SparseDatabase) = size(D.M, 2)
+copyitems(D::SparseDatabase, ids) = SparseDatabase(D.M[:, collect(Int, ids)])
 LinearAlgebra.dot(A::SparseVecView, B::SparseVecView) = dot32(A, B)
 LinearAlgebra.dot(A::SparseVecView, B) = dot32(A, B)
 LinearAlgebra.dot(A, B::SparseVecView) = dot32(B, A)

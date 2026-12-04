@@ -132,3 +132,8 @@ function spreadcopy(db::GlobalCodesDatabase{B}) where {B}
     Q = spreadcopy(db.Q)
     GlobalCodesDatabase{B,typeof(Q)}(db.E, Q, db.dim)
 end
+
+function copyitems(db::GlobalCodesDatabase{B}, ids) where {B}
+    Q = copyitems(db.Q, ids)
+    GlobalCodesDatabase{B,typeof(Q)}(db.E, Q, db.dim)
+end

@@ -166,3 +166,4 @@ Creates a new `MatrixDatabase` from any `AbstractDatabase` by horizontally conca
 MatrixDatabase(V::AbstractDatabase) = MatrixDatabase(hcat(V...))
 
 include("prefetch.jl")
+include("copyitems.jl")
