@@ -89,8 +89,16 @@ end
 
 @inline evaluate(::NormCosine, a, b) = 1.0f0 - dot32(a, b)
 @inline evaluate(::NormAngle, a, b) = fastacos(dot32(a, b))
-@inline evaluate(::Cosine, a, b) = 1.0f0 - dot32(a, b) / (norm32(a) * norm32(b))
-@inline evaluate(::Angle, a, b) = fastacos(dot32(a, b) / (norm32(a) * norm32(b)))
+# a zero vector has no direction: take it as orthogonal (cos = 0) instead of 0/0 = NaN
+@inline function evaluate(::Cosine, a, b)
+    n = norm32(a) * norm32(b)
+    iszero(n) ? 1.0f0 : 1.0f0 - dot32(a, b) / n
+end
+
+@inline function evaluate(::Angle, a, b)
+    n = norm32(a) * norm32(b)
+    fastacos(iszero(n) ? 0.0f0 : dot32(a, b) / n)
+end
 
 """
     L1()

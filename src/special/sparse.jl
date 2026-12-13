@@ -119,9 +119,19 @@ function norm32(A::SparseVectorLike)
 end
 
 Dist.evaluate(::NormCosine, A::SparseVectorLike, B::SparseVectorLike) = 1f0 - dot32(A, B)
-Dist.evaluate(::Cosine, A::SparseVectorLike, B::SparseVectorLike) = 1f0 - dot32(A, B) / (norm32(A) * norm32(B))
 Dist.evaluate(::NormAngle, A::SparseVectorLike, B::SparseVectorLike) = fastacos(dot32(A, B))
-Dist.evaluate(::Angle, A::SparseVectorLike, B::SparseVectorLike) = fastacos(dot32(A, B) / (norm32(A) * norm32(B)))
+
+# a zero vector (no stored entries, e.g. an empty document) has no direction: take it as
+# orthogonal (cos = 0) instead of 0/0 = NaN, like the dense Cosine and Angle
+function Dist.evaluate(::Cosine, A::SparseVectorLike, B::SparseVectorLike)
+    n = norm32(A) * norm32(B)
+    iszero(n) ? 1f0 : 1f0 - dot32(A, B) / n
+end
+
+function Dist.evaluate(::Angle, A::SparseVectorLike, B::SparseVectorLike)
+    n = norm32(A) * norm32(B)
+    fastacos(iszero(n) ? 0f0 : dot32(A, B) / n)
+end
 
 Base.length(D::SparseDatabase) = size(D.M, 2)
 copyitems(D::SparseDatabase, ids) = SparseDatabase(D.M[:, collect(Int, ids)])
