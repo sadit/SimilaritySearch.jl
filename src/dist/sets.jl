@@ -218,5 +218,7 @@ struct CosineSet <: SemiMetric end
 Computes the cosine distance where `a` and `b` are sorted lists of integers (emulating binary sparse vectores)
 """
 function evaluate(::CosineSet, U, V)::Float32
+    # an empty set is a zero vector: orthogonal to everything (cos = 0) instead of 0/0 = NaN
+    (isempty(U) || isempty(V)) && return 1.0f0
     1.0f0 - Float32(intersectionsize(U, V) / (sqrt(length(U)) * sqrt(length(V))))
 end

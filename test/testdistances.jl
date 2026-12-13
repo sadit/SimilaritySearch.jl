@@ -1,6 +1,6 @@
 # This file is a part of SimilaritySearch.jl
 
-using SimilaritySearch, Test, LinearAlgebra, Random
+using SimilaritySearch, Test, LinearAlgebra, Random, SparseArrays
 
 # a distance far above typemax(Int8), for the cloud distances' nearest-point search on Int8 points
 struct FarApart <: SimilaritySearch.PreMetric end
@@ -84,6 +84,43 @@ SimilaritySearch.evaluate(::FarApart, a, b) = 300f0
         dw = Dist.Hacks.DistanceWithIdentifiers(Dist.SqL2(), db)
         @test Dist.evaluate(dw, 1, 2) == 50.0f0
         @test Dist.evaluate(dw, 1, 2) isa Float32
+    end
+
+    @testset "Cosine and Angle with a zero vector" begin
+        # a zero vector has no direction; it is taken as orthogonal to everything, as the
+        # quantized ScalarQuant.Cosine does, instead of 0/0 = NaN
+        z = zeros(Float32, 3)
+        u = Float32[1.0, 2.0, 3.0]
+        for (C, A) in ((Dist.Cosine(), Dist.Angle()), (Dist.CastF32.Cosine(), Dist.CastF32.Angle()))
+            for (a, b) in ((z, u), (u, z), (z, z))
+                @test Dist.evaluate(C, a, b) === 1.0f0
+                @test Dist.evaluate(A, a, b) === Float32(π/2)
+            end
+        end
+        @test Dist.evaluate(Dist.Cosine(), zeros(Float64, 3), Float64[1, 2, 3]) === 1.0
+        @test Dist.evaluate(Dist.Sets.CosineSet(), Int[], [1, 2]) === 1.0f0
+        @test Dist.evaluate(Dist.Sets.CosineSet(), [1, 2], Int[]) === 1.0f0
+        @test Dist.evaluate(Dist.Sets.CosineSet(), Int[], Int[]) === 1.0f0
+        S = SimilaritySearch.Special.Sparse.SparseDatabase(sparse(hcat(z, u)))
+        for (a, b) in ((S[1], S[2]), (S[2], S[1]), (S[1], S[1]))
+            @test Dist.evaluate(Dist.Cosine(), a, b) === 1.0f0
+            @test Dist.evaluate(Dist.Angle(), a, b) === Float32(π/2)
+        end
+
+        # one NaN distance broke the k-nn queue: the exact search returned wrong neighbors
+        rng = Xoshiro(0)
+        X = rand(rng, Float32, 4, 300)
+        X[:, 7] .= 0
+        Q = rand(rng, Float32, 4, 20)
+        k = 10
+        for dist in (Dist.Cosine(), Dist.Angle())
+            ids, dists = searchbatch(Exact.ExhaustiveSearch(dist, MatrixDatabase(X)), GenericContext(), MatrixDatabase(Q), k)
+            @test !any(isnan, dists)
+            for j in axes(Q, 2)
+                D = [Dist.evaluate(dist, Q[:, j], X[:, i]) for i in axes(X, 2)]
+                @test Set(ids[:, j]) == Set(sortperm(D)[1:k])
+            end
+        end
     end
 
     @testset "Sequence Distances" begin

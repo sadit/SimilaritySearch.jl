@@ -99,13 +99,26 @@ Computes the angle  between twovectors. It supposes that all vectors are normali
 Computes the cosine distance between two vectors.
 Please use Angle if you are expecting a metric function (cosine_distance is a faster
 alternative whenever the triangle inequality is not needed)
+
+A zero vector has no direction. It is taken as orthogonal to every vector, so the
+distance is 1.
 """
-@inline evaluate(::Cosine, a, b) = one(eltype(a)) - dot(a, b) / (norm(a) * norm(b))
+@inline function evaluate(::Cosine, a, b)
+    n = norm(a) * norm(b)
+    c = dot(a, b) / n
+    # a zero vector has no direction: take it as orthogonal (cos = 0) instead of 0/0 = NaN
+    one(eltype(a)) - (iszero(n) ? zero(c) : c)
+end
 
 """
     evaluate(::Angle, a, b)
 
 Computes the angle  between twovectors.
 
+A zero vector has no direction. It is taken as orthogonal to every vector, so the
+angle is π/2.
 """
-@inline evaluate(::Angle, a, b) = fastacos(dot(a, b) / (norm(a) * norm(b)))
+@inline function evaluate(::Angle, a, b)
+    n = norm(a) * norm(b)
+    fastacos(iszero(n) ? zero(n) : dot(a, b) / n)
+end
